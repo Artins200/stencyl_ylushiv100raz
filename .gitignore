@@ -1,2 +1,5 @@
 # Загруженные через песочницу файлы — не коммитим в git
 uploads/
+uploads/
+work/project/
+work/*.stencyl
