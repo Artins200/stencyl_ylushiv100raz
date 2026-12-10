@@ -131,11 +131,6 @@ public static function endDialog():Void
     {
         sa("frozen", 0);
         sa("bossState", 1);
-        if (id == 3)
-        {
-            sa("xPhase", 1);
-            sa("xSpam", 0);
-        }
     }
     else if (id == 2)
     {
@@ -252,9 +247,9 @@ public static function onBossInit(a:Actor):Void
 public static function throwIce(b:Actor, px:Float):Void
 {
     var sgn:Float = (px > b.getX() ? 1 : -1);
-    var i:Actor = createRecycledActor(getActorType(301), b.getX() + sgn * 26, b.getY() - 24, 0);
-    i.setXVelocity(sgn * (5 + Math.random() * 4));
-    i.setYVelocity(-12 - Math.random() * 5);
+    var i:Actor = createRecycledActor(getActorType(301), b.getX() + sgn * 46, b.getY() - 12, 0);
+    i.setXVelocity(sgn * 11);
+    i.setYVelocity(0);
     i.setActorValue("_pickup", false);
     i.setActorValue("_own", 205);
     i.setActorValue("_born", _clock);
@@ -264,9 +259,9 @@ public static function throwIce(b:Actor, px:Float):Void
 public static function throwFire(b:Actor, px:Float):Void
 {
     var sgn:Float = (px > b.getX() ? 1 : -1);
-    var i:Actor = createRecycledActor(getActorType(300), b.getX() + sgn * 26, b.getY() - 24, 0);
-    i.setXVelocity(sgn * 14);
-    i.setYVelocity(-1);
+    var i:Actor = createRecycledActor(getActorType(300), b.getX() + sgn * 46, b.getY() - 12, 0);
+    i.setXVelocity(sgn * 13);
+    i.setYVelocity(0);
     i.setActorValue("_pickup", false);
     i.setActorValue("_own", 205);
     i.setActorValue("_born", _clock);
@@ -315,14 +310,18 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
         sa("jumpT", ga("jumpT") - dt);
         if (ga("jumpT") <= 0)
         {
-            sa("jumpT", 2.2);
-            b.setYVelocity(-24);
-            b.setXVelocity((px > b.getX() ? 6 : -6));
+            sa("jumpT", 1.6);
+            b.setYVelocity(-26);
+            b.setXVelocity((px > b.getX() ? 7 : -7));
+            sa("lungeOn", 1);
         }
-        if (Math.abs(b.getYVelocity()) > 3 && Math.abs(b.getX() - px) < 80 && Math.abs(b.getY() - (m != null ? m.getY() : 300)) < 80 && ga("xSpam") <= 0)
+        if (ga("lungeOn") > 0 && Math.abs(b.getYVelocity()) > 8 && Math.abs(b.getX() - px) < 70 && Math.abs(b.getY() - (m != null ? m.getY() : 300)) < 90)
         {
+            sa("lungeOn", 0);
             sa("xPhase", 1);
             sa("xSpam", 0);
+            sa("frozen", 1);
+            sa("whiteFlash", 0.35);
         }
         return;
     }
@@ -350,24 +349,27 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
     {
         sa("jumpT", 5);
         b.setYVelocity(-28);
-        b.setXVelocity(ga("bossDir") * 8);
+        b.setXVelocity((px > b.getX() ? 8 : -8));
+        sa("lungeOn", 1);
     }
     sa("lungeT", ga("lungeT") + dt);
     if (ga("lungeOn") > 0)
     {
         sa("lungeOn", ga("lungeOn") - dt);
-        b.setXVelocity((px > b.getX() ? 1 : -1) * 16);
-        b.setYVelocity(-4);
+        b.setXVelocity((px > b.getX() ? 1 : -1) * 14);
     }
     else if (ga("lungeT") > 12)
     {
         sa("lungeT", 0);
-        sa("lungeOn", 0.9);
+        sa("lungeOn", 1.2);
     }
-    if (Math.abs(b.getYVelocity()) > 3 && Math.abs(b.getX() - px) < 80 && Math.abs(b.getY() - (m != null ? m.getY() : 300)) < 80 && ga("xSpam") <= 0)
+    if (ga("lungeOn") > 0 && Math.abs(b.getYVelocity()) > 8 && Math.abs(b.getX() - px) < 70 && Math.abs(b.getY() - (m != null ? m.getY() : 300)) < 90 && ga("xSpam") <= 0)
     {
+        sa("lungeOn", 0);
         sa("xPhase", 1);
         sa("xSpam", 0);
+        sa("frozen", 1);
+        sa("whiteFlash", 0.35);
     }
     if (f == 4)
     {
@@ -416,7 +418,9 @@ public static function hurtPlayer(p:Actor):Void
 public static function onProjCollide(self:Actor, other:Actor, withTile:Bool):Void
 {
     if (self == null || self.dead || self.recycled) return;
+    if (asBoolean(self.getActorValue("_pickup"))) return;
     var tid:Int = self.getType().ID;
+    var own:Int = Std.int(asNumber(self.getActorValue("_own")));
     if (withTile || other == null)
     {
         recycleActor(self);
@@ -425,20 +429,20 @@ public static function onProjCollide(self:Actor, other:Actor, withTile:Bool):Voi
     if (other.dead || other.recycled) return;
     var oid:Int = other.getType().ID;
     if (oid == 300 || oid == 301) return;
+    if (own == oid) return;
     if (oid == 302)
     {
-        if (tid == 300 && Std.int(asNumber(self.getActorValue("_own"))) == 42)
+        if (tid == 300 && own == 42)
         {
             recycleActor(other);
             playSound(getSound(116));
-            sa("whiteFlash", 0.08);
         }
         recycleActor(self);
         return;
     }
     if (oid == 42)
     {
-        if (tid == 301 && Std.int(asNumber(self.getActorValue("_own"))) == 205 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15)
+        if (tid == 301 && own == 205 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15)
         {
             hurtPlayer(other);
             recycleActor(self);
@@ -447,11 +451,11 @@ public static function onProjCollide(self:Actor, other:Actor, withTile:Bool):Voi
     }
     if (oid == 205)
     {
-        if (tid == 300 && Std.int(asNumber(self.getActorValue("_own"))) == 42 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15) damageBoss(other);
+        if (tid == 300 && own == 42 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15) damageBoss(other);
         recycleActor(self);
         return;
     }
-    if (tid == 300 && Std.int(asNumber(self.getActorValue("_own"))) == 42 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15)
+    if (tid == 300 && own == 42 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15)
     {
         if (oid == 61 || oid == 63 || oid == 48 || oid == 50 || oid == 53 || oid == 56)
         {
@@ -461,9 +465,7 @@ public static function onProjCollide(self:Actor, other:Actor, withTile:Bool):Voi
     }
     recycleActor(self);
 }
-''')
 
-CHUNKS.append(r'''
 public static function tick(elapsed:Float):Void
 {
     _clock += elapsed / 1000.0;
@@ -483,7 +485,7 @@ public static function tick(elapsed:Float):Void
     {
         if (isKeyPressed("action2")) sa("xSpam", ga("xSpam") + 18);
         sa("xSpam", ga("xSpam") - (elapsed / 1000.0) * 8);
-        if (ga("xSpam") >= 100) { sa("xPhase", 0); sa("xSpam", 0); onXWin(); }
+        if (ga("xSpam") >= 100) { sa("xPhase", 0); sa("xSpam", 0); sa("frozen", 0); onXWin(); }
     }
     if (ga("timerOn") > 0.5 && ga("dialogOn") < 0.5)
     {
@@ -499,9 +501,9 @@ public static function tick(elapsed:Float):Void
 
 public static function playerTick(a:Actor, elapsed:Float):Void
 {
-    if (ga("frozen") > 0.5 && ga("dialogOn") > 0.5)
+    if (ga("frozen") > 0.5 && (ga("dialogOn") > 0.5 || ga("xPhase") > 0.5))
     {
-        a.setXY(_pinX, _pinY, true, true);
+        if (ga("xPhase") < 0.5) a.setXY(_pinX, _pinY, true, true);
         a.setXVelocity(0);
         a.setYVelocity(0);
     }
@@ -509,14 +511,14 @@ public static function playerTick(a:Actor, elapsed:Float):Void
     {
         if (!isKeyDown("left") && !isKeyDown("right")) a.setXVelocity(a.getXVelocity() * 1.018);
     }
-    if (ga("hasFireball") < 0.5 && isKeyPressed("interact"))
+    if (ga("hasFireball") < 0.5 && isKeyDown("interact"))
     {
         Engine.engine.allActors.reuseIterator = false;
         for (o in Engine.engine.allActors)
         {
             if (o != null && !o.dead && !o.recycled && o.getType() != null && o.getType().ID == 300 && asBoolean(o.getActorValue("_pickup")))
             {
-                if (Math.abs(o.getX() - a.getX()) < 70 && Math.abs(o.getY() - a.getY()) < 80)
+                if (Math.abs(o.getX() - a.getX()) < 100 && Math.abs(o.getY() - a.getY()) < 110)
                 {
                     sa("hasFireball", 1);
                     playSound(getSound(115));
@@ -527,7 +529,7 @@ public static function playerTick(a:Actor, elapsed:Float):Void
         }
         Engine.engine.allActors.reuseIterator = true;
     }
-    if (ga("hasFireball") > 0.5 && ga("shootCD") <= 0 && isKeyPressed("shoot") && ga("frozen") < 0.5)
+    if (ga("hasFireball") > 0.5 && ga("shootCD") <= 0 && isKeyDown("shoot") && ga("frozen") < 0.5 && ga("xPhase") < 0.5)
     {
         sa("shootCD", 2);
         var dirX:Float = 1;
