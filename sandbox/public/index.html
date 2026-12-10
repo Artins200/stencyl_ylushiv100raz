@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Песочница для файлов</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+<style>
+  :root {
+    --bg: #0f1220;
+    --panel: #181c2f;
+    --panel2: #1f2440;
+    --accent: #6c8cff;
+    --accent2: #9a6cff;
+    --ok: #3ecf8e;
+    --danger: #ff6b7a;
+    --text: #e8eaf6;
+    --muted: #9aa0b8;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 80% -10%, #23295a55, transparent),
+                radial-gradient(900px 500px at -10% 110%, #4a2a8a33, transparent),
+                var(--bg);
+    color: var(--text);
+    padding: 28px 18px 60px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .sub { color: var(--muted); margin: 0 0 22px; line-height: 1.5; }
+  .sub b { color: var(--text); }
+
+  .drop {
+    border: 2px dashed #3b4372;
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 38px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: 0.18s ease;
+  }
+  .drop:hover, .drop.over {
+    border-color: var(--accent);
+    background: var(--panel2);
+    transform: translateY(-1px);
+  }
+  .drop .icon { font-size: 44px; margin-bottom: 8px; }
+  .drop .main { font-size: 18px; font-weight: 600; }
+  .drop .hint { color: var(--muted); margin-top: 6px; font-size: 14px; }
+  kbd {
+    background: #2a3057;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 12px;
+    border: 1px solid #454e86;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid #262c4c;
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-top: 18px;
+  }
+  .panel h2 { margin: 0 0 12px; font-size: 16px; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+
+  textarea {
+    width: 100%;
+    min-height: 96px;
+    resize: vertical;
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid #333a66;
+    border-radius: 10px;
+    padding: 12px;
+    font: 14px/1.5 inherit;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  button {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    border: 0;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .15s;
+  }
+  button:hover { filter: brightness(1.1); }
+  button.ghost {
+    background: transparent;
+    border: 1px solid #3b4372;
+    color: var(--muted);
+  }
+  button.ghost:hover { color: var(--danger); border-color: var(--danger); }
+
+  .stats { color: var(--muted); font-size: 13px; margin-left: auto; }
+
+  .file {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 12px;
+    border-radius: 10px;
+    background: var(--panel2);
+    margin-bottom: 8px;
+    border: 1px solid #262c4c;
+  }
+  .file .ficon { font-size: 22px; width: 30px; text-align: center; }
+  .file .fmeta { flex: 1; min-width: 0; }
+  .file .fname {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .file .fsub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .file a, .file .del {
+    text-decoration: none;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .file a { color: var(--accent); border: 1px solid #3b4372; }
+  .file a:hover { background: #2a3057; }
+  .file .del { color: var(--muted); border: 1px solid transparent; }
+  .file .del:hover { color: var(--danger); border-color: var(--danger); }
+
+  .empty { color: var(--muted); text-align: center; padding: 26px 0 10px; font-size: 14px; }
+
+  .progress {
+    height: 6px;
+    background: #2a3057;
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress > i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 99px;
+    transition: width .15s;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%) translateY(20px);
+    background: #23295a;
+    border: 1px solid #3b4372;
+    color: var(--text);
+    padding: 12px 20px;
+    border-radius: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: .25s;
+    font-size: 14px;
+    max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { border-color: var(--danger); }
+
+  .note-hint {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, #222a5e, #2c2153);
+    border: 1px solid #3b4372;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .note-hint b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📦 Песочница для файлов</h1>
+  <p class="sub">
+    Загружай файлы <b>любого размера</b> — без лимитов GitHub и вложений чата.
+    Всё сохраняется прямо в рабочую папку <b>uploads/</b>, и я вижу файлы сразу.
+  </p>
+
+  <div class="drop" id="drop">
+    <div class="icon">📎</div>
+    <div class="main">Перетащи файлы сюда или нажми, чтобы выбрать</div>
+    <div class="hint">Скриншоты и файлы можно вставлять через <kbd>Ctrl</kbd> + <kbd>V</kbd></div>
+    <input type="file" id="picker" multiple hidden>
+  </div>
+
+  <div class="panel">
+    <h2>Заметка / текст</h2>
+    <textarea id="noteText" placeholder="Вставь или напиши сюда любой текст — я получу его как файл-заметку..."></textarea>
+    <div class="row">
+      <button id="sendNote">Отправить заметку</button>
+      <span class="stats">Текст сохранится в uploads/ как заметка-*.txt</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Загруженные файлы</h2>
+    <div id="uploads"></div>
+    <div id="fileList"></div>
+    <div class="row">
+      <button class="ghost" id="clearAll">Очистить всё</button>
+      <span class="stats" id="stats"></span>
+    </div>
+  </div>
+
+  <div class="note-hint">
+    💡 <b>Как это работает:</b> файлы попадают не на GitHub и не в чат, а сразу в рабочую папку,
+    где я могу их открыть и прочитать. После загрузки просто напиши мне
+    <b>«файлы загружены»</b> — и я с ними поработаю.
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const drop = $('drop');
+const picker = $('picker');
+const fileList = $('fileList');
+const uploads = $('uploads');
+const stats = $('stats');
+
+function toast(msg, err = false) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.toggle('err', err);
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function human(b) {
+  if (b < 1024) return b + ' Б';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' КБ';
+  if (b < 1073741824) return (b / 1048576).toFixed(1) + ' МБ';
+  return (b / 1073741824).toFixed(2) + ' ГБ';
+}
+
+function iconFor(type, name) {
+  if (type.startsWith('image/')) return '🖼️';
+  if (type.startsWith('video/')) return '🎬';
+  if (type.startsWith('audio/')) return '🎵';
+  if (type.includes('pdf')) return '📕';
+  if (type.startsWith('text') || type.includes('json')) return '📄';
+  if (/\.(zip|stencyl|rar|7z|gz)$/i.test(name)) return '🗜️';
+  return '📁';
+}
+
+function fmtDate(ms) {
+  return new Date(ms).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+async function refresh() {
+  const r = await fetch('/api/files');
+  const data = await r.json();
+  fileList.innerHTML = '';
+  if (!data.files.length) {
+    fileList.innerHTML = '<div class="empty">Пока пусто — перетащи первый файл ↑</div>';
+    stats.textContent = '';
+    return;
+  }
+  for (const f of data.files) {
+    const el = document.createElement('div');
+    el.className = 'file';
+    el.innerHTML = `
+      <div class="ficon">${iconFor(f.type, f.name)}</div>
+      <div class="fmeta">
+        <div class="fname" title="${f.name.replace(/"/g, '&quot;')}">${f.name}</div>
+        <div class="fsub">${human(f.size)} · ${fmtDate(f.mtime)}</div>
+      </div>
+      <a href="/files/${encodeURIComponent(f.name)}" target="_blank">Открыть</a>
+      <span class="del" data-name="${encodeURIComponent(f.name)}">✕</span>`;
+    fileList.appendChild(el);
+  }
+  fileList.querySelectorAll('.del').forEach((d) => {
+    d.addEventListener('click', async () => {
+      const r2 = await fetch('/api/files/' + d.dataset.name, { method: 'DELETE' });
+      if (r2.ok) { toast('Файл удалён'); refresh(); }
+      else toast('Не получилось удалить', true);
+    });
+  });
+  stats.textContent = `Всего: ${data.files.length} шт. · ${human(data.totalSize)}`;
+}
+
+function uploadFile(file) {
+  return new Promise((resolve, reject) => {
+    const name = file.name || ('screenshot-' + Date.now() + '.png');
+    const box = document.createElement('div');
+    box.className = 'file';
+    box.innerHTML = `
+      <div class="ficon">${iconFor(file.type || '', name)}</div>
+      <div class="fmeta">
+        <div class="fname">${name}</div>
+        <div class="fsub">Загрузка... ${human(file.size)}</div>
+        <div class="progress"><i></i></div>
+      </div>`;
+    uploads.prepend(box);
+    const bar = box.querySelector('.progress > i');
+    const sub = box.querySelector('.fsub');
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/upload');
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(name));
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * 100);
+        bar.style.width = pct + '%';
+        sub.textContent = `Загрузка... ${pct}% · ${human(file.size)}`;
+      }
+    };
+    xhr.onload = () => {
+      box.remove();
+      if (xhr.status >= 200 && xhr.status < 300) {
+        toast('✅ ' + name + ' — загружен');
+        resolve();
+      } else {
+        toast('Ошибка загрузки: ' + name, true);
+        reject(new Error(xhr.statusText));
+      }
+    };
+    xhr.onerror = () => { box.remove(); toast('Сетевая ошибка при загрузке', true); reject(new Error('net')); };
+    xhr.send(file);
+  });
+}
+
+async function handleFiles(list) {
+  const files = [...list];
+  if (!files.length) return;
+  for (const f of files) {
+    try { await uploadFile(f); } catch {}
+  }
+  refresh();
+}
+
+// Drag & drop
+['dragenter', 'dragover'].forEach((ev) =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files));
+drop.addEventListener('click', () => picker.click());
+picker.addEventListener('change', () => { handleFiles(picker.files); picker.value = ''; });
+
+// Глобальный drop по странице
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+
+// Вставка из буфера
+document.addEventListener('paste', (e) => {
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  const files = [];
+  for (const item of items) {
+    if (item.kind === 'file') {
+      const f = item.getAsFile();
+      if (f) files.push(f);
+    }
+  }
+  if (files.length) {
+    e.preventDefault();
+    handleFiles(files);
+  }
+});
+
+// Заметка
+$('sendNote').addEventListener('click', async () => {
+  const text = $('noteText').value.trim();
+  if (!text) { toast('Заметка пустая', true); return; }
+  const r = await fetch('/note', { method: 'POST', body: text });
+  if (r.ok) {
+    $('noteText').value = '';
+    toast('✅ Заметка сохранена');
+    refresh();
+  } else toast('Ошибка сохранения заметки', true);
+});
+
+// Очистка
+$('clearAll').addEventListener('click', async () => {
+  if (!confirm('Удалить ВСЕ загруженные файлы?')) return;
+  const r = await fetch('/api/clear', { method: 'POST' });
+  if (r.ok) { toast('Всё очищено'); refresh(); }
+});
+
+refresh();
+setInterval(refresh, 7000);
+</script>
+</body>
+</html>
