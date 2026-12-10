@@ -174,6 +174,7 @@ public static function beginFight(f:Int, hp:Int):Void
     sa("lungeOn", 0);
     sa("stunT", 0);
     sa("shootCD", 0);
+    if (f == 3) sa("bossState", 1);
 }
 
 public static function canExit():Bool
@@ -181,9 +182,13 @@ public static function canExit():Bool
     return (ga("bossFight") < 0.5 || ga("bossHP") <= 0);
 }
 
+public static var _lastHit:Float = -9;
+
 public static function damageBoss(a:Actor):Void
 {
     if (ga("bossState") < 0.5 || ga("bossState") > 1.5) return;
+    if (_clock - _lastHit < 0.4) return;
+    _lastHit = _clock;
     var f:Int = Std.int(ga("bossFight"));
     if (f == 2) return;
     sa("bossHP", ga("bossHP") - 1);
@@ -206,6 +211,7 @@ public static function damageBoss(a:Actor):Void
             playSound(getSound(116));
             var fi:Actor = createRecycledActor(getActorType(300), a.getX(), a.getY() - 16, 0);
             fi.setActorValue("_pickup", true);
+            fi.setActorValue("_own", 0);
             fi.setActorValue("_born", _clock);
             fi.setYVelocity(2);
         }
@@ -224,20 +230,16 @@ public static function onXWin():Void
     var f:Int = Std.int(ga("bossFight"));
     var b:Actor = findActorOfType(205);
     sa("bossState", 2);
-    if (f == 2)
+    if (b != null)
     {
-        sa("stunT", 1.8);
-        if (b != null)
-        {
-            b.setYVelocity(-26);
-            b.setXVelocity(ga("bossDir") * -22);
-        }
+        var m:Actor = findActorOfType(42);
+        var away:Float = (b.getX() > (m != null ? m.getX() : 400)) ? 1 : -1;
+        b.setYVelocity(-26);
+        b.setXVelocity(away * 26);
+        playSound(getSound(116));
     }
-    else
-    {
-        sa("stunT", 2.5);
-        if (b != null) b.setYVelocity(-20);
-    }
+    if (f == 2) sa("stunT", 1.8);
+    else sa("stunT", 2.5);
 }
 ''')
 
@@ -254,6 +256,7 @@ public static function throwIce(b:Actor, px:Float):Void
     i.setXVelocity(sgn * (5 + Math.random() * 4));
     i.setYVelocity(-12 - Math.random() * 5);
     i.setActorValue("_pickup", false);
+    i.setActorValue("_own", 205);
     i.setActorValue("_born", _clock);
     playSound(getSound(113));
 }
@@ -265,6 +268,7 @@ public static function throwFire(b:Actor, px:Float):Void
     i.setXVelocity(sgn * 14);
     i.setYVelocity(-1);
     i.setActorValue("_pickup", false);
+    i.setActorValue("_own", 205);
     i.setActorValue("_born", _clock);
     playSound(getSound(115));
 }
@@ -297,7 +301,6 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
     var m:Actor = findActorOfType(42);
     var px:Float = (m != null ? m.getX() : 400);
 
-    if (f == 2 && ga("xPhase") < 0.5) { sa("xPhase", 1); }
     if (ga("xPhase") > 0.5)
     {
         b.setXVelocity((px > b.getX() ? 3 : -3));
@@ -305,7 +308,24 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
         if (ga("jumpT") <= 0) { sa("jumpT", 1.1); b.setYVelocity(-11); }
         return;
     }
-    if (f == 2) return;
+    if (f == 2)
+    {
+        b.setXVelocity((px > b.getX() ? 2.4 : -2.4));
+        if (px > b.getX()) b.setAnimation("Walk (R)"); else b.setAnimation("Walk (L)");
+        sa("jumpT", ga("jumpT") - dt);
+        if (ga("jumpT") <= 0)
+        {
+            sa("jumpT", 2.2);
+            b.setYVelocity(-24);
+            b.setXVelocity((px > b.getX() ? 6 : -6));
+        }
+        if (Math.abs(b.getYVelocity()) > 3 && Math.abs(b.getX() - px) < 80 && Math.abs(b.getY() - (m != null ? m.getY() : 300)) < 80 && ga("xSpam") <= 0)
+        {
+            sa("xPhase", 1);
+            sa("xSpam", 0);
+        }
+        return;
+    }
 
     var dir:Float = ga("bossDir");
     b.setXVelocity(dir * 5);
@@ -342,8 +362,12 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
     else if (ga("lungeT") > 12)
     {
         sa("lungeT", 0);
-        if (Math.random() < 0.5) { sa("lungeOn", 0.9); }
-        else { sa("xPhase", 1); sa("xSpam", 0); sa("jumpT", 0); }
+        sa("lungeOn", 0.9);
+    }
+    if (Math.abs(b.getYVelocity()) > 3 && Math.abs(b.getX() - px) < 80 && Math.abs(b.getY() - (m != null ? m.getY() : 300)) < 80 && ga("xSpam") <= 0)
+    {
+        sa("xPhase", 1);
+        sa("xSpam", 0);
     }
     if (f == 4)
     {
@@ -359,12 +383,33 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
 ''')
 
 CHUNKS.append(r'''
+public static function gameOver():Void
+{
+    sa("lives", 3);
+    sa("coins", 0);
+    sa("frozen", 0);
+    sa("dialogOn", 0);
+    sa("dialogId", 0);
+    sa("bossFight", 0);
+    sa("bossHP", 0);
+    sa("bossMaxHP", 0);
+    sa("bossState", 0);
+    sa("timerOn", 0);
+    sa("escapeTimer", 0);
+    sa("hasFireball", 0);
+    sa("whiteFlash", 0);
+    sa("xPhase", 0);
+    sa("xSpam", 0);
+    sa("shootCD", 0);
+    goScene(0);
+}
+
 public static function hurtPlayer(p:Actor):Void
 {
     if (ga("frozen") > 0.5) return;
     sa("lives", ga("lives") - 1);
     playSound(getSound(116));
-    if (ga("lives") < 1) goScene(18);
+    if (ga("lives") < 1) gameOver();
     else reloadCurrentScene(createFadeOut(1, Utils.getColorRGB(0, 0, 0)), createFadeIn(1, Utils.getColorRGB(0, 0, 0)));
 }
 
@@ -382,7 +427,7 @@ public static function onProjCollide(self:Actor, other:Actor, withTile:Bool):Voi
     if (oid == 300 || oid == 301) return;
     if (oid == 302)
     {
-        if (tid == 300)
+        if (tid == 300 && Std.int(asNumber(self.getActorValue("_own"))) == 42)
         {
             recycleActor(other);
             playSound(getSound(116));
@@ -393,7 +438,7 @@ public static function onProjCollide(self:Actor, other:Actor, withTile:Bool):Voi
     }
     if (oid == 42)
     {
-        if (tid == 301 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15)
+        if (tid == 301 && Std.int(asNumber(self.getActorValue("_own"))) == 205 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15)
         {
             hurtPlayer(other);
             recycleActor(self);
@@ -402,11 +447,11 @@ public static function onProjCollide(self:Actor, other:Actor, withTile:Bool):Voi
     }
     if (oid == 205)
     {
-        if (tid == 300 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15) damageBoss(other);
+        if (tid == 300 && Std.int(asNumber(self.getActorValue("_own"))) == 42 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15) damageBoss(other);
         recycleActor(self);
         return;
     }
-    if (tid == 300 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15)
+    if (tid == 300 && Std.int(asNumber(self.getActorValue("_own"))) == 42 && (_clock - asNumber(self.getActorValue("_born"))) > 0.15)
     {
         if (oid == 61 || oid == 63 || oid == 48 || oid == 50 || oid == 53 || oid == 56)
         {
@@ -445,10 +490,9 @@ public static function tick(elapsed:Float):Void
         sa("escapeTimer", ga("escapeTimer") - elapsed / 1000.0);
         if (ga("escapeTimer") <= 0)
         {
-            sa("escapeTimer", 60);
             sa("lives", ga("lives") - 1);
-            if (ga("lives") < 1) { sa("timerOn", 0); goScene(18); }
-            else reloadCurrentScene(createFadeOut(1, Utils.getColorRGB(0, 0, 0)), createFadeIn(1, Utils.getColorRGB(0, 0, 0)));
+            if (ga("lives") < 1) { sa("timerOn", 0); gameOver(); }
+            else { sa("escapeTimer", 60); reloadCurrentScene(createFadeOut(1, Utils.getColorRGB(0, 0, 0)), createFadeIn(1, Utils.getColorRGB(0, 0, 0))); }
         }
     }
 }
@@ -492,6 +536,7 @@ public static function playerTick(a:Actor, elapsed:Float):Void
         fi.setXVelocity(dirX * 16);
         fi.setYVelocity(-1);
         fi.setActorValue("_pickup", false);
+        fi.setActorValue("_own", 42);
         fi.setActorValue("_born", _clock);
         playSound(getSound(113));
     }
