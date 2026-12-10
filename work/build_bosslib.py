@@ -131,11 +131,13 @@ public static function endDialog():Void
     {
         sa("frozen", 0);
         sa("bossState", 1);
+        sa("jumpT", 0);
     }
     else if (id == 2)
     {
-        sa("whiteFlash", 2.6);
-        runLater(1000 * 2.2, function(t:TimedTask):Void { goScene(4); }, null);
+        sa("whiteFlash", 3.4);
+        playSound(getSound(116));
+        runLater(1000 * 2.4, function(t:TimedTask):Void { goScene(4); }, null);
     }
     else if (id == 4)
     {
@@ -196,6 +198,12 @@ public static function damageBoss(a:Actor):Void
         {
             sa("bossState", 2);
             sa("stunT", 99);
+            playSound(getSound(115));
+            playSound(getSound(116));
+            sa("whiteFlash", 0.6);
+            var m2:Actor = findActorOfType(42);
+            var away2:Float = (a.getX() > (m2 != null ? m2.getX() : 400)) ? 1 : -1;
+            a.setXY(a.getX() + away2 * 110, a.getY() - 24, true, true);
             startDialog(2);
         }
         else if (f == 3)
@@ -203,7 +211,9 @@ public static function damageBoss(a:Actor):Void
             sa("bossState", 4);
             a.setYVelocity(-30);
             a.setXVelocity(0);
+            playSound(getSound(115));
             playSound(getSound(116));
+            sa("whiteFlash", 0.6);
             var fi:Actor = createRecycledActor(getActorType(300), a.getX(), a.getY() - 16, 0);
             fi.setActorValue("_pickup", true);
             fi.setActorValue("_own", 0);
@@ -214,7 +224,13 @@ public static function damageBoss(a:Actor):Void
         {
             sa("bossState", 5);
             sa("stunT", 99);
+            playSound(getSound(115));
             playSound(getSound(116));
+            sa("whiteFlash", 0.6);
+            var m3:Actor = findActorOfType(42);
+            var away3:Float = (a.getX() > (m3 != null ? m3.getX() : 400)) ? 1 : -1;
+            a.setXY(a.getX() + away3 * 110, a.getY() - 24, true, true);
+            a.setXVelocity(0);
             startDialog(6);
         }
     }
@@ -272,9 +288,14 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
 {
     var dt:Float = elapsed / 1000.0;
     var st:Int = Std.int(ga("bossState"));
+    if (ga("dialogOn") > 0.5) { b.setXVelocity(0); return; }
+    if (b.getX() < 56) b.setXY(56, b.getY(), true, true);
+    if (b.getX() > 744) b.setXY(744, b.getY(), true, true);
+    if (b.getY() < 30) b.setXY(b.getX(), 30, true, true);
     if (st == 0) { b.setXVelocity(0); return; }
     if (st == 2)
     {
+        b.setXVelocity(b.getXVelocity() * 0.90);
         sa("stunT", ga("stunT") - dt);
         if (ga("stunT") <= 0)
         {
@@ -305,14 +326,14 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
     }
     if (f == 2)
     {
-        b.setXVelocity((px > b.getX() ? 2.4 : -2.4));
+        b.setXVelocity((px > b.getX() ? 3.2 : -3.2));
         if (px > b.getX()) b.setAnimation("Walk (R)"); else b.setAnimation("Walk (L)");
         sa("jumpT", ga("jumpT") - dt);
         if (ga("jumpT") <= 0)
         {
-            sa("jumpT", 1.6);
-            b.setYVelocity(-26);
-            b.setXVelocity((px > b.getX() ? 7 : -7));
+            sa("jumpT", 1.1);
+            b.setYVelocity(-30);
+            b.setXVelocity((px > b.getX() ? 11 : -11));
             sa("lungeOn", 1);
         }
         if (ga("lungeOn") > 0 && Math.abs(b.getYVelocity()) > 8 && Math.abs(b.getX() - px) < 70 && Math.abs(b.getY() - (m != null ? m.getY() : 300)) < 90)
