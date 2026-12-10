@@ -131,6 +131,11 @@ public static function endDialog():Void
     {
         sa("frozen", 0);
         sa("bossState", 1);
+        if (id == 3)
+        {
+            sa("xPhase", 1);
+            sa("xSpam", 0);
+        }
     }
     else if (id == 2)
     {
@@ -292,6 +297,7 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
     var m:Actor = findActorOfType(42);
     var px:Float = (m != null ? m.getX() : 400);
 
+    if (f == 2 && ga("xPhase") < 0.5) { sa("xPhase", 1); }
     if (ga("xPhase") > 0.5)
     {
         b.setXVelocity((px > b.getX() ? 3 : -3));
@@ -299,6 +305,7 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
         if (ga("jumpT") <= 0) { sa("jumpT", 1.1); b.setYVelocity(-11); }
         return;
     }
+    if (f == 2) return;
 
     var dir:Float = ga("bossDir");
     b.setXVelocity(dir * 5);
@@ -313,7 +320,7 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
         return;
     }
 
-    if (ga("attackT") > 1.6)
+    if (ga("attackT") > 2.6)
     {
         sa("attackT", 0);
         if (Math.random() < 0.5) throwIce(b, px); else throwFire(b, px);
@@ -332,7 +339,7 @@ public static function onBossTick(b:Actor, elapsed:Float):Void
         b.setXVelocity((px > b.getX() ? 1 : -1) * 16);
         b.setYVelocity(-4);
     }
-    else if (ga("lungeT") > 8.5)
+    else if (ga("lungeT") > 12)
     {
         sa("lungeT", 0);
         if (Math.random() < 0.5) { sa("lungeOn", 0.9); }
@@ -429,8 +436,8 @@ public static function tick(elapsed:Float):Void
     if (ga("shootCD") > 0) sa("shootCD", ga("shootCD") - elapsed / 1000.0);
     if (ga("xPhase") > 0.5)
     {
-        if (isKeyPressed("action2")) sa("xSpam", ga("xSpam") + 11);
-        sa("xSpam", ga("xSpam") - (elapsed / 1000.0) * 14);
+        if (isKeyPressed("action2")) sa("xSpam", ga("xSpam") + 18);
+        sa("xSpam", ga("xSpam") - (elapsed / 1000.0) * 8);
         if (ga("xSpam") >= 100) { sa("xPhase", 0); sa("xSpam", 0); onXWin(); }
     }
     if (ga("timerOn") > 0.5 && ga("dialogOn") < 0.5)
@@ -504,6 +511,13 @@ public static function spawnWalls():Void
 CHUNKS.append(r'''
 public static var _tcache:Map<String, BitmapData> = new Map<String, BitmapData>();
 
+public static function makeFmt(c:Int):openfl.text.TextFormat
+{
+    var f:openfl.text.TextFormat = new openfl.text.TextFormat("_sans", 20, c);
+    f.bold = true;
+    return f;
+}
+
 public static function textBmp(s:String):BitmapData
 {
     var bmp:BitmapData = _tcache.get(s);
@@ -512,25 +526,25 @@ public static function textBmp(s:String):BitmapData
     probe.autoSize = openfl.text.TextFieldAutoSize.LEFT;
     probe.selectable = false;
     probe.mouseEnabled = false;
-    probe.defaultTextFormat = new openfl.text.TextFormat("_sans", 15, 0xFFFFFF);
+    probe.defaultTextFormat = makeFmt(0xFFFFFF);
     probe.text = s;
-    var w:Int = Std.int(probe.width) + 8;
-    var h:Int = Std.int(probe.height) + 8;
+    var w:Int = Std.int(probe.width) + 14;
+    var h:Int = Std.int(probe.height) + 14;
     bmp = new BitmapData(w, h, true, 0x00000000);
     for (oi in 0...3)
     {
         for (oj in 0...3)
         {
-            var ox:Int = oi - 1;
-            var oy:Int = oj - 1;
+            var ox:Int = (oi - 1) * 2;
+            var oy:Int = (oj - 1) * 2;
             var tf:openfl.text.TextField = new openfl.text.TextField();
             tf.autoSize = openfl.text.TextFieldAutoSize.LEFT;
             tf.selectable = false;
             tf.mouseEnabled = false;
-            tf.defaultTextFormat = new openfl.text.TextFormat("_sans", 15, 0x000000);
+            tf.defaultTextFormat = makeFmt(0x000000);
             tf.text = s;
             var mtx:openfl.geom.Matrix = new openfl.geom.Matrix();
-            mtx.translate(4 + ox, 4 + oy);
+            mtx.translate(7 + ox, 7 + oy);
             bmp.draw(tf, mtx);
         }
     }
@@ -538,10 +552,10 @@ public static function textBmp(s:String):BitmapData
     tw.autoSize = openfl.text.TextFieldAutoSize.LEFT;
     tw.selectable = false;
     tw.mouseEnabled = false;
-    tw.defaultTextFormat = new openfl.text.TextFormat("_sans", 15, 0xFFFFFF);
+    tw.defaultTextFormat = makeFmt(0xFFFFFF);
     tw.text = s;
     var mtx2:openfl.geom.Matrix = new openfl.geom.Matrix();
-    mtx2.translate(4, 4);
+    mtx2.translate(7, 7);
     bmp.draw(tw, mtx2);
     _tcache.set(s, bmp);
     return bmp;
@@ -563,7 +577,7 @@ public static function drawWrapped(g:G, s:String, x:Float, y:Float, maxW:Float):
         if (textBmp(test).width > maxW && line.length > 0)
         {
             drawText(g, line, x, yy);
-            yy += 22;
+            yy += 28;
             line = wd;
         }
         else line = test;
